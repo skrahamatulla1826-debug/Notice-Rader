@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NoticeRadar — Notice Priority & Deadline Sorter</title>
+    <meta
+      name="description"
+      content="Paste the college notice flood. NoticeRadar removes duplicate forwards, extracts deadlines, ranks urgent notices, and exports calendar reminders — all locally in your browser."
+    />
+    <meta name="theme-color" content="#f4f0e6" />
+    <meta property="og:title" content="NoticeRadar — Find the deadlines hiding in the noise" />
+    <meta
+      property="og:description"
+      content="A rule-based college notice priority sorter. No sign-in, no upload, no AI guesswork."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#workspace">Skip to the notice scanner</a>
+
+    <header class="site-header" id="top">
+      <div class="shell header-inner">
+        <a class="brand" href="#top" aria-label="NoticeRadar home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 44 44" fill="none">
+              <circle cx="22" cy="22" r="19" stroke="currentColor" stroke-opacity=".22" />
+              <circle cx="22" cy="22" r="12" stroke="currentColor" stroke-opacity=".34" />
+              <circle cx="22" cy="22" r="5" stroke="currentColor" stroke-opacity=".55" />
+              <path d="M22 22 35.5 8.5" stroke="currentColor" stroke-width="1.5" />
+              <circle cx="22" cy="22" r="2.7" fill="#ee5b35" />
+              <circle cx="33" cy="13" r="2" fill="currentColor" />
+            </svg>
+          </span>
+          <span class="brand-copy">
+            <strong>NoticeRadar</strong>
+            <small>Priority sorter</small>
+          </span>
+        </a>
+
+        <div class="header-actions">
+          <span class="local-badge">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>Private &amp; local</span>
+          </span>
+          <button class="button button-quiet" type="button" data-open-rulebook>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M4 3.5h8.5A3.5 3.5 0 0 1 16 7v9.5H7.5A3.5 3.5 0 0 1 4 13V3.5Z" stroke="currentColor" />
+              <path d="M4 13a3.5 3.5 0 0 1 3.5-3.5H16" stroke="currentColor" />
+              <path d="M7.5 6.5h5" stroke="currentColor" stroke-linecap="round" />
+            </svg>
+            Rulebook
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero shell">
+        <div class="hero-copy">
+          <p class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            Rule-based notice triage
+          </p>
+          <h1>Find the <em>deadlines</em><br />hiding in the noise.</h1>
+          <p class="hero-lede">
+            Paste the WhatsApp flood. NoticeRadar pulls out due dates, drops the duplicate
+            forwards, and ranks what actually needs you — before the last date quietly passes.
+          </p>
+          <div class="hero-tags" aria-label="Product traits">
+            <span>No AI guesswork</span>
+            <span>No sign-in</span>
+            <span>Nothing uploaded</span>
+          </div>
+        </div>
+
+        <div class="hero-art" aria-hidden="true">
+          <div class="radar-grid"></div>
+          <div class="radar-sweep"></div>
+          <div class="radar-ring radar-ring-1"></div>
+          <div class="radar-ring radar-ring-2"></div>
+          <div class="radar-ring radar-ring-3"></div>
+          <div class="radar-axis radar-axis-x"></div>
+          <div class="radar-axis radar-axis-y"></div>
+          <div class="radar-core"></div>
+          <span class="signal-chip signal-urgent">
+            <span class="signal-label">Exam fee</span>
+            <span class="signal-value">Due in 2 days</span>
+          </span>
+          <span class="signal-chip signal-placement">
+            <span class="signal-label">Placement</span>
+            <span class="signal-value">Register by Fri</span>
+          </span>
+          <span class="signal-chip signal-changes">
+            <span class="signal-label">Holiday</span>
+            <span class="signal-value">Classes closed</span>
+          </span>
+          <div class="radar-caption">
+            <span><i class="caption-dot"></i>4 signals found</span>
+            <span class="mono">01 urgent</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="workspace shell" id="workspace">
+        <aside class="input-panel" aria-labelledby="inputPanelTitle">
+          <div class="panel-kicker panel-kicker-dark">
+            <span class="step-number">01</span>
+            <span>Notice dump</span>
+            <span class="input-estimate" id="noticeEstimate">0 notices</span>
+          </div>
+          <h2 class="panel-title panel-title-light" id="inputPanelTitle">Paste the flood.</h2>
+          <p class="panel-sub">
+            One notice per line — or separate longer notices with a blank line.
+          </p>
+
+          <label class="sr-only" for="noticeInput">Paste college notices here</label>
+          <div class="textarea-wrap">
+            <textarea
+              id="noticeInput"
+              placeholder="Paste exam fee notices, placement messages, circulars, forwarded WhatsApp texts…&#10;&#10;Tip: separate each notice with a blank line."
+              spellcheck="false"
+              autocomplete="off"
+            ></textarea>
+            <span class="textarea-corner" aria-hidden="true"></span>
+          </div>
+
+          <div class="input-meta">
+            <span id="charCount">0 characters</span>
+            <span id="inputStatus">Ready to scan</span>
+          </div>
+
+          <div class="input-tools">
+            <button class="button button-dark-quiet" type="button" id="sampleButton">
+              <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                <path d="M9 2.5v13M2.5 9h13" stroke="currentColor" stroke-linecap="round" />
+              </svg>
+              Use sample
+            </button>
+            <button class="button button-dark-quiet" type="button" id="clearButton">
+              <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                <path d="m4 4 10 10M14 4 4 14" stroke="currentColor" stroke-linecap="round" />
+              </svg>
+              Clear
+            </button>
+          </div>
+
+          <button class="scan-button" type="button" id="scanButton">
+            <span class="scan-button-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.6" />
+                <circle cx="11" cy="11" r="3" stroke="currentColor" stroke-width="1.2" opacity=".6" />
+                <path d="m16.5 16.5 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                <path d="M11 11 17 5" stroke="currentColor" stroke-width="1.2" />
+              </svg>
+            </span>
+            <span class="scan-button-label">Scan notices</span>
+            <span class="scan-button-arrow" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none">
+                <path d="M4 10h11M11 5.5 15.5 10 11 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+          </button>
+
+          <p class="shortcut-hint"><kbd>Ctrl</kbd><span>+</span><kbd>Enter</kbd> to scan</p>
+
+          <div class="panel-privacy">
+            <span class="privacy-icon" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none">
+                <rect x="4.5" y="8.5" width="11" height="8" rx="2" stroke="currentColor" />
+                <path d="M7 8.5V6.75a3 3 0 0 1 6 0V8.5" stroke="currentColor" />
+                <circle cx="10" cy="12.5" r="1.2" fill="currentColor" />
+              </svg>
+            </span>
+            <p><strong>Stays on this device.</strong> Your notices are never uploaded or stored on a server.</p>
+          </div>
+        </aside>
+
+        <section class="results-panel" aria-labelledby="resultsPanelTitle">
+          <div class="results-header">
+            <div>
+              <div class="panel-kicker">
+                <span class="step-number">02</span>
+                <span>Priority queue</span>
+              </div>
+              <h2 class="panel-title" id="resultsPanelTitle">What needs you first.</h2>
+            </div>
+            <div class="results-actions" aria-label="Export options">
+              <button class="button button-outline" type="button" id="digestButton" disabled>
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <rect x="4" y="3.5" width="9" height="12" rx="1.5" stroke="currentColor" />
+                  <path d="M7 7h3M7 9.75h3M7 12.5h2" stroke="currentColor" stroke-linecap="round" />
+                  <path d="M15.5 6.5v9.25a1.25 1.25 0 0 1-1.25 1.25H7.5" stroke="currentColor" />
+                </svg>
+                Copy digest
+              </button>
+              <button class="button button-outline" type="button" id="icsButton" disabled>
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <rect x="3.5" y="5" width="13" height="11" rx="2" stroke="currentColor" />
+                  <path d="M3.5 8.5h13M7 3.5v3M13 3.5v3" stroke="currentColor" stroke-linecap="round" />
+                  <path d="M7 11.5h2M11 11.5h2M7 14h2" stroke="currentColor" stroke-linecap="round" />
+                </svg>
+                Export .ics
+              </button>
+            </div>
+          </div>
+
+          <p class="sr-only" id="scanAnnouncement" aria-live="polite"></p>
+          <div id="resultsBody">
+            <div class="empty-state">
+              <div class="empty-radar" aria-hidden="true">
+                <span class="empty-sweep"></span>
+                <span class="empty-blip empty-blip-1"></span>
+                <span class="empty-blip empty-blip-2"></span>
+                <span class="empty-blip empty-blip-3"></span>
+              </div>
+              <p class="eyebrow">No signal yet</p>
+              <h3>Your priority queue starts here.</h3>
+              <p>
+                Paste a messy pile of notices on the left. We’ll find the exams, fees,
+                placements, schedule changes and actual last dates.
+              </p>
+              <button class="button button-ink" type="button" data-action="sample">
+                Try a sample scan
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M4 10h11M11 5.5 15.5 10 11 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <div class="empty-steps" aria-hidden="true">
+                <span>Paste</span>
+                <i></i>
+                <span>Rank</span>
+                <i></i>
+                <span>Act</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <section class="principles shell" aria-labelledby="principlesTitle">
+        <div class="principles-intro">
+          <p class="eyebrow">Deterministic by design</p>
+          <h2 id="principlesTitle">Boringly predictable.<br />Exactly on time.</h2>
+        </div>
+        <div class="principle-list">
+          <article>
+            <span class="principle-number">01</span>
+            <h3>Same input, same order</h3>
+            <p>Every result comes from readable keyword and date rules — no model, no randomness, no mystery ranking.</p>
+          </article>
+          <article>
+            <span class="principle-number">02</span>
+            <h3>Your notices stay yours</h3>
+            <p>Everything runs inside this tab. There is no account, database, upload, or third-party API call.</p>
+          </article>
+          <article>
+            <span class="principle-number">03</span>
+            <h3>From notice to calendar</h3>
+            <p>Copy a clean digest for the group chat or export every upcoming date as a standard .ics file.</p>
+          </article>
+        </div>
+        <button class="text-link" type="button" data-open-rulebook>
+          Read the exact rulebook
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M4 10h11M11 5.5 15.5 10 11 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-inner">
+        <a class="brand brand-small" href="#top" aria-label="Back to top">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 44 44" fill="none">
+              <circle cx="22" cy="22" r="19" stroke="currentColor" stroke-opacity=".22" />
+              <circle cx="22" cy="22" r="12" stroke="currentColor" stroke-opacity=".34" />
+              <circle cx="22" cy="22" r="5" stroke="currentColor" stroke-opacity=".55" />
+              <path d="M22 22 35.5 8.5" stroke="currentColor" stroke-width="1.5" />
+              <circle cx="22" cy="22" r="2.7" fill="#ee5b35" />
+            </svg>
+          </span>
+          <span class="brand-copy"><strong>NoticeRadar</strong></span>
+        </a>
+        <p>Built for college notice chaos. Static, local, and GitHub Pages friendly.</p>
+        <p class="footer-mono">No cloud. No tracking. No buried deadlines.</p>
+      </div>
+    </footer>
+
+    <dialog class="rulebook-dialog" id="rulebookDialog" aria-labelledby="rulebookTitle">
+      <div class="dialog-topbar">
+        <span class="eyebrow">The rulebook</span>
+        <button class="icon-button" type="button" id="closeRulebook" aria-label="Close rulebook">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+      <div class="dialog-content">
+        <h2 id="rulebookTitle">No AI. Just rules you can read.</h2>
+        <p class="dialog-lede">
+          NoticeRadar is deliberately simple. The same notice dump always produces the same
+          queue, and every decision below can be checked by hand.
+        </p>
+
+        <div class="rule-steps">
+          <section>
+            <span class="rule-index">01</span>
+            <h3>Split the dump</h3>
+            <p>
+              Blank lines and divider lines separate notices. WhatsApp export metadata is
+              stripped. A dense block is split line-by-line only when most lines independently
+              look like notices.
+            </p>
+          </section>
+          <section>
+            <span class="rule-index">02</span>
+            <h3>Drop the forwards</h3>
+            <p>
+              Forward labels and links are removed before comparison. Exact copies are dropped.
+              Near-copies are merged at ≥90% word overlap, or ≥94% containment when one copy has
+              extra forwarding text. Notices with different dates are never merged.
+            </p>
+          </section>
+          <section>
+            <span class="rule-index">03</span>
+            <h3>Classify the topic</h3>
+            <p>
+              Weighted keyword matches assign one category. Urgent wins ties, then placements,
+              then schedule changes. Everything without a topic hit is General.
+            </p>
+          </section>
+          <section>
+            <span class="rule-index">04</span>
+            <h3>Find the date</h3>
+            <p>
+              The extractor reads DD/MM/YYYY, YYYY-MM-DD, “14 December”, “Dec 14”,
+              “14/12”, weekdays after “by”, and relative phrases such as “tomorrow” or “within
+              5 days”. A date near words like “last date”, “deadline”, “on or before” or
+              “submit by” is preferred as the actionable deadline.
+            </p>
+          </section>
+          <section>
+            <span class="rule-index">05</span>
+            <h3>Rank the queue</h3>
+            <p>
+              Priority score = category base + capped keyword score + urgency cues + date
+              proximity. “Smart priority” uses that score. “Closest date” ignores score and puts
+              the next upcoming date first, followed by undated notices and overdue items.
+            </p>
+          </section>
+        </div>
+
+        <div class="rule-categories">
+          <h3>Category signals</h3>
+          <div class="rule-category-grid">
+            <div class="rule-category rule-category-urgent">
+              <span class="category-dot"></span>
+              <strong>Urgent — exams &amp; fees</strong>
+              <p>exam, fee, hall ticket, admit card, arrear, revaluation, results, semester, viva</p>
+            </div>
+            <div class="rule-category rule-category-placement">
+              <span class="category-dot"></span>
+              <strong>Placements</strong>
+              <p>campus drive, placement, interview, aptitude, internship, resume, recruiter, HR round</p>
+            </div>
+            <div class="rule-category rule-category-changes">
+              <span class="category-dot"></span>
+              <strong>Holidays &amp; changes</strong>
+              <p>holiday, closure, no classes, timetable, rescheduled, postponed, venue, timing</p>
+            </div>
+            <div class="rule-category rule-category-general">
+              <span class="category-dot"></span>
+              <strong>General</strong>
+              <p>Everything without a stronger topic match: workshops, library notes, clubs, circulars</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="dialog-note">
+          <strong>Important:</strong> this is an assistant, not an authority. Always verify
+          critical dates against the original notice or notice board.
+        </div>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

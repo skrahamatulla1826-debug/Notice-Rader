@@ -1,0 +1,11 @@
+{
+  "name": "noticeradar",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Rule-based college notice priority and deadline sorter",
+  "scripts": {
+    "test": "node --test tests/engine.test.js",
+    "serve": "npx --yes serve ."
+  }
+}
