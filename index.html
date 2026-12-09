@@ -3,16 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NoticeRadar — Notice Priority & Deadline Sorter</title>
+    <title>NoticeRadar — Photo OCR, Notice Priority & Deadline Sorter</title>
     <meta
       name="description"
-      content="Paste the college notice flood. NoticeRadar removes duplicate forwards, extracts deadlines, ranks urgent notices, and exports calendar reminders — all locally in your browser."
+      content="Paste or photograph college notices. NoticeRadar extracts text from notice paper photos, removes duplicate forwards, finds deadlines, ranks urgent notices, and exports calendar reminders — locally in your browser."
     />
     <meta name="theme-color" content="#f4f0e6" />
     <meta property="og:title" content="NoticeRadar — Find the deadlines hiding in the noise" />
     <meta
       property="og:description"
-      content="A rule-based college notice priority sorter. No sign-in, no upload, no AI guesswork."
+      content="A rule-based college notice sorter with local photo OCR. No sign-in, no upload of your notices, no AI guesswork."
     />
     <meta property="og:type" content="website" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
@@ -23,7 +23,7 @@
 
     <header class="site-header" id="top">
       <div class="shell header-inner">
-        <a class="brand" href="#top" aria-label="NoticeRadar home">
+        <a class="brand" href="#top">
           <span class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 44 44" fill="none">
               <circle cx="22" cy="22" r="19" stroke="currentColor" stroke-opacity=".22" />
@@ -66,11 +66,13 @@
           </p>
           <h1>Find the <em>deadlines</em><br />hiding in the noise.</h1>
           <p class="hero-lede">
-            Paste the WhatsApp flood. NoticeRadar pulls out due dates, drops the duplicate
-            forwards, and ranks what actually needs you — before the last date quietly passes.
+            Paste the WhatsApp flood or photograph a printed notice. NoticeRadar pulls out due
+            dates, drops the duplicate forwards, and ranks what actually needs you — before the
+            last date quietly passes.
           </p>
           <div class="hero-tags" aria-label="Product traits">
-            <span>No AI guesswork</span>
+            <span>Photo OCR</span>
+            <span>Rule-based ranking</span>
             <span>No sign-in</span>
             <span>Nothing uploaded</span>
           </div>
@@ -113,7 +115,7 @@
           </div>
           <h2 class="panel-title panel-title-light" id="inputPanelTitle">Paste the flood.</h2>
           <p class="panel-sub">
-            One notice per line — or separate longer notices with a blank line.
+            Paste notices as text, or turn a printed notice photo into searchable, rankable text.
           </p>
 
           <label class="sr-only" for="noticeInput">Paste college notices here</label>
@@ -133,6 +135,21 @@
           </div>
 
           <div class="input-tools">
+            <button
+              class="button button-dark-quiet upload-button"
+              type="button"
+              id="uploadButton"
+              aria-label="Upload notice paper photo"
+              aria-describedby="ocrFormats"
+            >
+              <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                <rect x="2.4" y="4.2" width="13.2" height="10.2" rx="2" stroke="currentColor" />
+                <path d="m4.2 12 3.1-3.2 2.2 2.1 1.6-1.5 2.7 2.8" stroke="currentColor" stroke-linejoin="round" />
+                <circle cx="6.3" cy="7.3" r="1.15" stroke="currentColor" />
+                <path d="M6 3.2h6" stroke="currentColor" stroke-linecap="round" />
+              </svg>
+              Upload photo
+            </button>
             <button class="button button-dark-quiet" type="button" id="sampleButton">
               <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
                 <path d="M9 2.5v13M2.5 9h13" stroke="currentColor" stroke-linecap="round" />
@@ -145,6 +162,36 @@
               </svg>
               Clear
             </button>
+          </div>
+
+          <input
+            class="sr-only"
+            type="file"
+            id="photoInput"
+            accept="image/*"
+            multiple
+            aria-label="Choose notice paper photos (JPG, PNG or WEBP)"
+          />
+          <p class="ocr-formats" id="ocrFormats">JPG, PNG or WEBP · camera or gallery · text extracted on-device</p>
+
+          <div class="ocr-panel" id="ocrPanel" hidden>
+            <div class="ocr-panel-top">
+              <span class="ocr-spinner" aria-hidden="true"></span>
+              <span class="ocr-status-text" id="ocrStatusText">Preparing OCR engine…</span>
+              <span class="ocr-percent" id="ocrPercent">0%</span>
+            </div>
+            <div
+              class="ocr-track"
+              id="ocrProgressBar"
+              role="progressbar"
+              aria-label="Notice photo text extraction progress"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <span class="ocr-fill" id="ocrProgressFill"></span>
+            </div>
+            <p class="ocr-hint" id="ocrHint">Photos stay on this device. The OCR engine downloads once from a CDN.</p>
           </div>
 
           <button class="scan-button" type="button" id="scanButton">
@@ -174,7 +221,10 @@
                 <circle cx="10" cy="12.5" r="1.2" fill="currentColor" />
               </svg>
             </span>
-            <p><strong>Stays on this device.</strong> Your notices are never uploaded or stored on a server.</p>
+            <p>
+              <strong>Stays on this device.</strong> Text and photos are never uploaded or stored
+              on a server. Photo OCR downloads its engine files from a CDN.
+            </p>
           </div>
         </aside>
 
@@ -219,8 +269,9 @@
               <p class="eyebrow">No signal yet</p>
               <h3>Your priority queue starts here.</h3>
               <p>
-                Paste a messy pile of notices on the left. We’ll find the exams, fees,
-                placements, schedule changes and actual last dates.
+                Paste a messy pile of notices, or upload a photo of a printed circular. We’ll
+                extract the text, then find the exams, fees, placements, schedule changes and
+                actual last dates.
               </p>
               <button class="button button-ink" type="button" data-action="sample">
                 Try a sample scan
@@ -254,7 +305,7 @@
           <article>
             <span class="principle-number">02</span>
             <h3>Your notices stay yours</h3>
-            <p>Everything runs inside this tab. There is no account, database, upload, or third-party API call.</p>
+            <p>Text and photos stay in this tab. Photo OCR runs locally; only engine files are fetched from a CDN.</p>
           </article>
           <article>
             <span class="principle-number">03</span>
@@ -273,7 +324,7 @@
 
     <footer class="site-footer">
       <div class="shell footer-inner">
-        <a class="brand brand-small" href="#top" aria-label="Back to top">
+        <a class="brand brand-small" href="#top">
           <span class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 44 44" fill="none">
               <circle cx="22" cy="22" r="19" stroke="currentColor" stroke-opacity=".22" />
@@ -284,8 +335,9 @@
             </svg>
           </span>
           <span class="brand-copy"><strong>NoticeRadar</strong></span>
+          <span class="sr-only"> — back to top</span>
         </a>
-        <p>Built for college notice chaos. Static, local, and GitHub Pages friendly.</p>
+        <p>Built for college notice chaos. Photo OCR, clean rankings, calendar-ready deadlines.</p>
         <p class="footer-mono">No cloud. No tracking. No buried deadlines.</p>
       </div>
     </footer>
@@ -302,8 +354,9 @@
       <div class="dialog-content">
         <h2 id="rulebookTitle">No AI. Just rules you can read.</h2>
         <p class="dialog-lede">
-          NoticeRadar is deliberately simple. The same notice dump always produces the same
-          queue, and every decision below can be checked by hand.
+          NoticeRadar is deliberately simple. Paste text or scan a printed notice photo with
+          Tesseract.js — the OCR runs in your browser, then the extracted text enters the same
+          deterministic rules. The same notice dump always produces the same queue.
         </p>
 
         <div class="rule-steps">
@@ -388,6 +441,10 @@
     </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+    <script
+      src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"
+      defer
+    ></script>
     <script type="module" src="js/app.js"></script>
   </body>
 </html>

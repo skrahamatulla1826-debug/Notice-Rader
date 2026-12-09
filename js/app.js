@@ -8,6 +8,23 @@ import {
 
 const STORAGE_KEY = "noticeradar:v1";
 
+const TESSERACT_CDN =
+  "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+const OCR_MAX_PHOTOS = 10;
+const OCR_MAX_EDGE = 2000;
+const OCR_MIN_EDGE = 1100;
+const OCR_MIN_CHARACTERS = 10;
+const OCR_HINT_DEFAULT =
+  "Photos stay on this device. The OCR engine downloads once from a CDN.";
+
+const OCR_STATUS_LABELS = {
+  "loading tesseract core": "Loading OCR engine…",
+  "initializing tesseract": "Starting OCR engine…",
+  "loading language traineddata": "Loading English OCR model…",
+  "initializing api": "Preparing the recognizer…",
+  "recognizing text": "Scanning notice paper…",
+};
+
 const state = {
   raw: "",
   result: null,
@@ -16,10 +33,16 @@ const state = {
   sort: "smart",
   expanded: new Set(),
   scanning: false,
+  ocrBusy: false,
 };
 
 let scanTimer = null;
 let toastTimer = null;
+let tesseractLoader = null;
+let ocrWorkerPromise = null;
+let ocrWorker = null;
+let ocrEngineReady = false;
+let ocrBatch = null;
 
 const els = {
   input: document.getElementById("noticeInput"),
@@ -28,8 +51,16 @@ const els = {
   inputStatus: document.getElementById("inputStatus"),
   scanButton: document.getElementById("scanButton"),
   scanLabel: document.querySelector("#scanButton .scan-button-label"),
+  uploadButton: document.getElementById("uploadButton"),
+  photoInput: document.getElementById("photoInput"),
   sampleButton: document.getElementById("sampleButton"),
   clearButton: document.getElementById("clearButton"),
+  ocrPanel: document.getElementById("ocrPanel"),
+  ocrStatusText: document.getElementById("ocrStatusText"),
+  ocrPercent: document.getElementById("ocrPercent"),
+  ocrProgressBar: document.getElementById("ocrProgressBar"),
+  ocrProgressFill: document.getElementById("ocrProgressFill"),
+  ocrHint: document.getElementById("ocrHint"),
   resultsBody: document.getElementById("resultsBody"),
   scanAnnouncement: document.getElementById("scanAnnouncement"),
   digestButton: document.getElementById("digestButton"),
@@ -52,6 +83,7 @@ function init() {
   updateInputMeta();
   bindEvents();
   updateActions();
+  syncToolButtons();
 
   const demoRequested = new URLSearchParams(window.location.search).get("demo") === "1";
   if (!state.raw.trim() && demoRequested) {
@@ -75,6 +107,8 @@ function bindEvents() {
   });
 
   els.scanButton.addEventListener("click", () => runScan({ source: "button" }));
+  els.uploadButton.addEventListener("click", choosePhotos);
+  els.photoInput.addEventListener("change", handlePhotoSelection);
   els.sampleButton.addEventListener("click", useSample);
   els.clearButton.addEventListener("click", clearAll);
 
@@ -113,7 +147,7 @@ function bindEvents() {
 }
 
 function runScan({ source = "button" } = {}) {
-  if (state.scanning) return;
+  if (state.scanning || state.ocrBusy) return;
 
   const raw = els.input.value.trim();
   if (!raw) {
@@ -133,6 +167,7 @@ function runScan({ source = "button" } = {}) {
   }
 
   state.scanning = true;
+  syncToolButtons();
   els.scanButton.disabled = true;
   els.scanButton.classList.add("is-scanning");
   els.scanButton.setAttribute("aria-busy", "true");
@@ -159,6 +194,7 @@ function runAnalysis({ instant = false, scroll = true } = {}) {
     els.scanButton.disabled = false;
     els.scanButton.classList.remove("is-scanning");
     els.scanButton.removeAttribute("aria-busy");
+    syncToolButtons();
 
     saveState();
     renderResults();
@@ -187,6 +223,7 @@ function runAnalysis({ instant = false, scroll = true } = {}) {
     els.scanButton.disabled = false;
     els.scanButton.classList.remove("is-scanning");
     els.scanButton.removeAttribute("aria-busy");
+    syncToolButtons();
     updateInputMeta();
     showToast("Something blocked the scan. Try simplifying the pasted text.", "error");
   }
@@ -201,7 +238,9 @@ function updateInputMeta() {
   els.noticeEstimate.textContent = `${count} notice${count === 1 ? "" : "s"}`;
   els.inputStatus.classList.remove("is-stale");
 
-  if (state.scanning) {
+  if (state.ocrBusy) {
+    els.inputStatus.textContent = "Reading photo…";
+  } else if (state.scanning) {
     els.inputStatus.textContent = "Filtering and ranking…";
   } else if (!raw.trim()) {
     els.inputStatus.textContent = "Ready to scan";
@@ -214,7 +253,9 @@ function updateInputMeta() {
     els.inputStatus.textContent = "Ready to scan";
   }
 
-  if (!state.scanning) {
+  if (state.ocrBusy) {
+    els.scanLabel.textContent = "Reading photo…";
+  } else if (!state.scanning) {
     els.scanLabel.textContent = state.result ? "Rescan notices" : "Scan notices";
   }
 }
@@ -654,11 +695,12 @@ function updateActions() {
 }
 
 function useSample() {
-  if (state.scanning) return;
+  if (state.scanning || state.ocrBusy) return;
   state.raw = createSampleNotices();
   els.input.value = state.raw;
   state.result = null;
   state.expanded.clear();
+  hideOcrPanel();
   updateInputMeta();
   els.input.focus({ preventScroll: true });
   saveState();
@@ -666,6 +708,7 @@ function useSample() {
 }
 
 function clearAll() {
+  if (state.ocrBusy) return;
   if (scanTimer) clearTimeout(scanTimer);
   scanTimer = null;
   state.scanning = false;
@@ -680,9 +723,11 @@ function clearAll() {
   els.scanButton.classList.remove("is-scanning");
   els.scanButton.removeAttribute("aria-busy");
   els.scanAnnouncement.textContent = "";
+  hideOcrPanel();
   updateInputMeta();
   renderEmptyState();
   updateActions();
+  syncToolButtons();
   removeState();
   els.input.focus();
 
