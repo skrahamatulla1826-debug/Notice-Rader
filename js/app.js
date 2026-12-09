@@ -58,6 +58,7 @@ const els = {
   ocrPanel: document.getElementById("ocrPanel"),
   ocrStatusText: document.getElementById("ocrStatusText"),
   ocrPercent: document.getElementById("ocrPercent"),
+  ocrTrack: document.querySelector(".ocr-track"),
   ocrProgressBar: document.getElementById("ocrProgressBar"),
   ocrProgressFill: document.getElementById("ocrProgressFill"),
   ocrHint: document.getElementById("ocrHint"),
@@ -211,7 +212,7 @@ function runAnalysis({ instant = false, scroll = true } = {}) {
 
     if (scroll && window.innerWidth <= 980) {
       window.setTimeout(() => {
-        document.getElementById("workspace")?.scrollIntoView({
+        document.querySelector(".results-panel")?.scrollIntoView({
           behavior: instant ? "auto" : "smooth",
           block: "start",
         });
@@ -732,6 +733,531 @@ function clearAll() {
   els.input.focus();
 
   showToast("Notice dump cleared.");
+}
+
+/* =========================================================
+   Photo OCR — Tesseract.js, fully client-side
+   ========================================================= */
+
+function choosePhotos() {
+  if (state.ocrBusy || state.scanning) return;
+
+  // A real user gesture must reach input.click() directly. The input is
+  // visually hidden (not display:none) so mobile browsers still open the
+  // camera/gallery sheet and desktop browsers open the file picker.
+  const input = els.photoInput;
+  if (!input) {
+    showToast("The photo picker is unavailable in this browser.", "error");
+    return;
+  }
+
+  try {
+    input.click();
+  } catch (error) {
+    console.error(error);
+    showToast("The photo picker could not open. Try tapping Upload photo again.", "error");
+  }
+}
+
+async function handlePhotoSelection(event) {
+  const input = event.currentTarget;
+  const files = Array.from(input.files || []);
+  input.value = "";
+
+  if (!files.length || state.ocrBusy) return;
+
+  const images = files.filter(isLikelyImage);
+  if (!images.length) {
+    showToast("Choose a JPG, PNG or WEBP photo of the notice.", "error");
+    return;
+  }
+
+  const selected = images.slice(0, OCR_MAX_PHOTOS);
+  if (images.length > selected.length) {
+    showToast(
+      `Only the first ${OCR_MAX_PHOTOS} photos are scanned at a time.`,
+      "error",
+    );
+  }
+
+  await scanPhotoNotices(selected);
+}
+
+function isLikelyImage(file) {
+  if (file.type && file.type.startsWith("image/")) return true;
+  return /\.(?:jpe?g|png|webp|bmp|gif|tiff?)$/i.test(file.name || "");
+}
+
+async function scanPhotoNotices(files) {
+  if (!files.length || state.ocrBusy) return;
+
+  state.ocrBusy = true;
+  ocrBatch = { total: files.length, index: 0 };
+  ocrEngineReady = false;
+  showOcrPanel();
+  setOcrProgress("Preparing photo…", null, OCR_HINT_DEFAULT);
+  updateInputMeta();
+  syncToolButtons();
+
+  const texts = [];
+  let fatal = null;
+
+  try {
+    const worker = await getOcrWorker();
+    ocrEngineReady = true;
+
+    for (let index = 0; index < files.length; index += 1) {
+      ocrBatch.index = index;
+      setOcrProgress(
+        `Preparing photo ${index + 1} of ${files.length}…`,
+        null,
+        "Keep the whole notice in frame. Sharp, straight-on photos read best.",
+      );
+
+      let canvas;
+      try {
+        canvas = await prepareNoticeImage(files[index]);
+      } catch (error) {
+        console.warn("Notice photo could not be decoded:", files[index].name, error);
+        continue;
+      }
+
+      try {
+        const result = await worker.recognize(canvas);
+        const text = cleanOcrText(result?.data?.text || "");
+        if (countOcrCharacters(text) >= OCR_MIN_CHARACTERS) {
+          texts.push(text);
+        }
+      } catch (error) {
+        console.error("OCR recognition failed:", error);
+        fatal = error;
+        break;
+      }
+    }
+  } catch (error) {
+    console.error("OCR engine could not start:", error);
+    fatal = error;
+  } finally {
+    state.ocrBusy = false;
+    ocrBatch = null;
+    updateInputMeta();
+    syncToolButtons();
+  }
+
+  if (fatal) {
+    await resetOcrWorker();
+  }
+
+  if (!texts.length) {
+    if (fatal) {
+      showOcrError(
+        "The OCR engine couldn’t start.",
+        "Check your internet connection and try again. The first scan downloads the OCR engine from a CDN.",
+      );
+      showToast("The OCR engine couldn’t load. Check your connection and retry.", "error");
+    } else {
+      showOcrError(
+        "No readable text found.",
+        "Fill the frame with the notice and avoid glare. JPG, PNG and WEBP photos work best.",
+      );
+      showToast("No text could be read. Try a sharper, straighter photo.", "error");
+    }
+    updateInputMeta();
+    return;
+  }
+
+  appendPhotoText(texts);
+
+  const failed = files.length - texts.length;
+  showOcrSuccess(texts.length, files.length, Boolean(fatal));
+  state.raw = els.input.value.trim();
+  runAnalysis({ instant: true, scroll: true });
+
+  showToast(
+    failed
+      ? `Added text from ${texts.length} of ${files.length} photos and ranked it.`
+      : `Added text from ${texts.length} notice photo${texts.length === 1 ? "" : "s"} and ranked it.`,
+  );
+}
+
+function showOcrPanel() {
+  els.ocrPanel.hidden = false;
+  els.ocrPanel.classList.remove("is-success", "is-error");
+  els.ocrPanel.setAttribute("aria-busy", "true");
+  els.ocrProgressBar.setAttribute("aria-valuenow", "0");
+  els.ocrProgressFill.style.width = "0%";
+  els.ocrPercent.textContent = "0%";
+  els.ocrHint.textContent = OCR_HINT_DEFAULT;
+}
+
+function hideOcrPanel() {
+  if (state.ocrBusy) return;
+  els.ocrPanel.hidden = true;
+  els.ocrPanel.classList.remove("is-success", "is-error");
+  els.ocrPanel.removeAttribute("aria-busy");
+  els.ocrTrack?.classList.remove("is-indeterminate");
+  els.ocrProgressBar.setAttribute("aria-valuenow", "0");
+  els.ocrProgressFill.style.width = "0%";
+  els.ocrPercent.textContent = "0%";
+  els.ocrHint.textContent = OCR_HINT_DEFAULT;
+}
+
+function setOcrProgress(label, percent, hint) {
+  if (label && els.ocrStatusText.textContent !== label) {
+    els.ocrStatusText.textContent = label;
+  }
+
+  if (percent == null) {
+    els.ocrPercent.textContent = "…";
+    els.ocrTrack.classList.add("is-indeterminate");
+    els.ocrProgressBar.removeAttribute("aria-valuenow");
+  } else {
+    const value = Math.max(0, Math.min(100, Math.round(percent)));
+    els.ocrTrack.classList.remove("is-indeterminate");
+    els.ocrPercent.textContent = `${value}%`;
+    els.ocrProgressFill.style.width = `${value}%`;
+    els.ocrProgressBar.setAttribute("aria-valuenow", String(value));
+  }
+
+  if (hint && els.ocrHint.textContent !== hint) {
+    els.ocrHint.textContent = hint;
+  }
+}
+
+function showOcrSuccess(count, total, engineFailed) {
+  els.ocrPanel.hidden = false;
+  els.ocrPanel.classList.remove("is-error");
+  els.ocrPanel.classList.add("is-success");
+  els.ocrPanel.setAttribute("aria-busy", "false");
+  els.ocrTrack.classList.remove("is-indeterminate");
+  els.ocrProgressFill.style.width = "100%";
+  els.ocrPercent.textContent = "100%";
+  els.ocrProgressBar.setAttribute("aria-valuenow", "100");
+
+  els.ocrStatusText.textContent =
+    count === total
+      ? `Text extracted from ${count} notice photo${count === 1 ? "" : "s"}.`
+      : `Read ${count} of ${total} notice photos.`;
+
+  if (engineFailed) {
+    els.ocrHint.textContent =
+      "The OCR engine stopped early. Text from the readable photos was added and ranked.";
+  } else if (count < total) {
+    els.ocrHint.textContent =
+      "Text from the readable photos was added and ranked. OCR can misread small print — check dates.";
+  } else {
+    els.ocrHint.textContent =
+      "Added to the notice box and ranked. OCR can misread small print — double-check dates.";
+  }
+}
+
+function showOcrError(title, hint) {
+  els.ocrPanel.hidden = false;
+  els.ocrPanel.classList.remove("is-success");
+  els.ocrPanel.classList.add("is-error");
+  els.ocrPanel.setAttribute("aria-busy", "false");
+  els.ocrTrack.classList.remove("is-indeterminate");
+  els.ocrProgressFill.style.width = "100%";
+  els.ocrPercent.textContent = "!";
+  els.ocrProgressBar.setAttribute("aria-valuenow", "0");
+  els.ocrStatusText.textContent = title;
+  els.ocrHint.textContent = hint;
+}
+
+function handleOcrLog(message) {
+  if (!state.ocrBusy || !ocrBatch) return;
+
+  const status = message?.status || "";
+  const progress = Number.isFinite(message?.progress) ? message.progress : 0;
+
+  if (status === "recognizing text") {
+    ocrEngineReady = true;
+    const overall = ((ocrBatch.index + Math.min(1, Math.max(0, progress))) / ocrBatch.total) * 100;
+    setOcrProgress(
+      `Scanning notice paper ${ocrBatch.index + 1} of ${ocrBatch.total}…`,
+      Math.min(99, overall),
+      null,
+    );
+    return;
+  }
+
+  if (!ocrEngineReady) {
+    setOcrProgress(OCR_STATUS_LABELS[status] || "Preparing OCR engine…", null, null);
+  }
+}
+
+function loadTesseract() {
+  if (window.Tesseract?.createWorker) {
+    return Promise.resolve(window.Tesseract);
+  }
+
+  if (!tesseractLoader) {
+    tesseractLoader = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = TESSERACT_CDN;
+      script.async = true;
+
+      const timer = window.setTimeout(() => {
+        reject(new Error("Tesseract.js timed out while loading."));
+      }, 45000);
+
+      script.addEventListener(
+        "load",
+        () => {
+          window.clearTimeout(timer);
+          if (window.Tesseract?.createWorker) resolve(window.Tesseract);
+          else reject(new Error("Tesseract.js loaded without createWorker()."));
+        },
+        { once: true },
+      );
+
+      script.addEventListener(
+        "error",
+        () => {
+          window.clearTimeout(timer);
+          reject(new Error("Tesseract.js could not be loaded from the CDN."));
+        },
+        { once: true },
+      );
+
+      document.head.appendChild(script);
+    }).catch((error) => {
+      tesseractLoader = null;
+      throw error;
+    });
+  }
+
+  return tesseractLoader;
+}
+
+async function getOcrWorker() {
+  if (!ocrWorkerPromise) {
+    ocrWorkerPromise = (async () => {
+      const Tesseract = await loadTesseract();
+      const worker = await Tesseract.createWorker("eng", 1, {
+        logger: handleOcrLog,
+        errorHandler: (error) => console.error("Tesseract worker error:", error),
+      });
+      ocrWorker = worker;
+      return worker;
+    })().catch((error) => {
+      ocrWorkerPromise = null;
+      ocrWorker = null;
+      throw error;
+    });
+  }
+
+  return ocrWorkerPromise;
+}
+
+async function resetOcrWorker() {
+  const worker = ocrWorker;
+  ocrWorker = null;
+  ocrWorkerPromise = null;
+  ocrEngineReady = false;
+  if (!worker) return;
+
+  try {
+    await worker.terminate();
+  } catch (error) {
+    console.warn("OCR worker termination failed:", error);
+  }
+}
+
+async function prepareNoticeImage(file) {
+  if (file.size > 30 * 1024 * 1024) {
+    throw new Error("Photo is larger than 30 MB.");
+  }
+
+  const decoded = await decodeNoticeImage(file);
+  try {
+    const width = decoded.source.width || decoded.source.naturalWidth || 0;
+    const height = decoded.source.height || decoded.source.naturalHeight || 0;
+
+    if (width < 80 || height < 80) {
+      throw new Error("Photo is too small to read.");
+    }
+
+    const longest = Math.max(width, height);
+    let scale = 1;
+    if (longest > OCR_MAX_EDGE) scale = OCR_MAX_EDGE / longest;
+    else if (longest < OCR_MIN_EDGE) scale = Math.min(2.2, OCR_MIN_EDGE / longest);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("Canvas is unavailable.");
+
+    // Flatten transparency onto white so OCR never sees a black page.
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(decoded.source, 0, 0, canvas.width, canvas.height);
+
+    enhanceNoticeCanvas(context, canvas.width, canvas.height);
+    return canvas;
+  } finally {
+    decoded.release();
+  }
+}
+
+async function decodeNoticeImage(file) {
+  if (typeof window.createImageBitmap === "function") {
+    try {
+      const bitmap = await window.createImageBitmap(file, { imageOrientation: "from-image" });
+      return { source: bitmap, release: () => bitmap.close?.() };
+    } catch {
+      try {
+        const bitmap = await window.createImageBitmap(file);
+        return { source: bitmap, release: () => bitmap.close?.() };
+      } catch {
+        // Fall through to the <img> decoder for older browsers.
+      }
+    }
+  }
+
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.decoding = "async";
+    image.src = url;
+
+    if (typeof image.decode === "function") {
+      await image.decode();
+    } else {
+      await new Promise((resolve, reject) => {
+        image.addEventListener("load", resolve, { once: true });
+        image.addEventListener("error", () => reject(new Error("Image decode failed.")), {
+          once: true,
+        });
+      });
+    }
+
+    return { source: image, release: () => URL.revokeObjectURL(url) };
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    throw error;
+  }
+}
+
+function enhanceNoticeCanvas(context, width, height) {
+  let image;
+  try {
+    image = context.getImageData(0, 0, width, height);
+  } catch {
+    return;
+  }
+
+  const data = image.data;
+  const histogram = new Uint32Array(256);
+
+  for (let index = 0; index < data.length; index += 4) {
+    const gray = Math.round(data[index] * 0.299 + data[index + 1] * 0.587 + data[index + 2] * 0.114);
+    histogram[gray] += 1;
+    data[index] = gray;
+    data[index + 1] = gray;
+    data[index + 2] = gray;
+  }
+
+  const pixels = width * height;
+  const tail = Math.max(1, Math.floor(pixels * 0.015));
+
+  let cumulative = 0;
+  let low = 0;
+  for (let value = 0; value < 256; value += 1) {
+    cumulative += histogram[value];
+    if (cumulative >= tail) {
+      low = value;
+      break;
+    }
+  }
+
+  cumulative = 0;
+  let high = 255;
+  for (let value = 255; value >= 0; value -= 1) {
+    cumulative += histogram[value];
+    if (cumulative >= tail) {
+      high = value;
+      break;
+    }
+  }
+
+  if (high - low < 20) {
+    context.putImageData(image, 0, 0);
+    return;
+  }
+
+  const range = high - low;
+  const lookup = new Uint8ClampedArray(256);
+  for (let value = 0; value < 256; value += 1) {
+    lookup[value] = ((value - low) * 255) / range;
+  }
+
+  for (let index = 0; index < data.length; index += 4) {
+    const value = lookup[data[index]];
+    data[index] = value;
+    data[index + 1] = value;
+    data[index + 2] = value;
+  }
+
+  context.putImageData(image, 0, 0);
+}
+
+function cleanOcrText(raw) {
+  if (!raw) return "";
+
+  const lines = String(raw)
+    .replace(/\r\n?/g, "\n")
+    .replace(/\u00a0/g, " ")
+    .split("\n")
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter((line) => /[\p{L}\p{N}]/u.test(line))
+    .filter((line) => !/^page\s*\d+(?:\s*(?:of|\/)\s*\d+)?$/i.test(line));
+
+  if (!lines.length) return "";
+
+  return lines
+    .join(" ")
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function countOcrCharacters(text) {
+  return (String(text).match(/[\p{L}\p{N}]/gu) || []).length;
+}
+
+function appendPhotoText(texts) {
+  const unique = [];
+  const seen = new Set();
+
+  for (const text of texts) {
+    const key = text.toLowerCase().replace(/\s+/g, " ");
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(text);
+  }
+
+  const existing = els.input.value.replace(/\s+$/, "");
+  const addition = unique.join("\n\n");
+  els.input.value = existing ? `${existing}\n\n${addition}` : addition;
+}
+
+function syncToolButtons() {
+  const busy = state.ocrBusy || state.scanning;
+  els.uploadButton.disabled = busy;
+  els.sampleButton.disabled = busy;
+  els.clearButton.disabled = state.ocrBusy;
+  els.scanButton.disabled = busy;
+
+  if (state.ocrBusy) {
+    els.uploadButton.setAttribute("aria-busy", "true");
+  } else {
+    els.uploadButton.removeAttribute("aria-busy");
+  }
 }
 
 function openRulebook() {

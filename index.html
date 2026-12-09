@@ -170,14 +170,15 @@
             id="photoInput"
             accept="image/*"
             multiple
+            tabindex="-1"
             aria-label="Choose notice paper photos (JPG, PNG or WEBP)"
           />
           <p class="ocr-formats" id="ocrFormats">JPG, PNG or WEBP · camera or gallery · text extracted on-device</p>
 
-          <div class="ocr-panel" id="ocrPanel" hidden>
+          <div class="ocr-panel" id="ocrPanel" hidden aria-busy="false">
             <div class="ocr-panel-top">
               <span class="ocr-spinner" aria-hidden="true"></span>
-              <span class="ocr-status-text" id="ocrStatusText">Preparing OCR engine…</span>
+              <span class="ocr-status-text" id="ocrStatusText" aria-live="polite">Preparing OCR engine…</span>
               <span class="ocr-percent" id="ocrPercent">0%</span>
             </div>
             <div
